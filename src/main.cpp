@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "Game.h"
 
 int main() {
     const int kScreenWidth = 800;
@@ -8,12 +9,11 @@ int main() {
     InitWindow(kScreenWidth, kScreenHeight, "Space Ship Game");
     SetTargetFPS(60);
 
-    while (!WindowShouldClose()) {  // закрывается по Esc и по кнопке закрытия окна
-        BeginDrawing();
-        ClearBackground(BLACK);
-        DrawText("Space Ship Game", 250, 280, 40, RAYWHITE);
-        DrawText("Press Esc to exit", 300, 340, 20, GRAY);
-        EndDrawing();
+    {
+        // Game создаётся уже после окна, чтобы Player и враги могли загружать картинки.
+        // Фигурные скобки нужны, чтобы Game удалился до закрытия окна.
+        Game game;
+        game.Run();
     }
 
     CloseWindow();
