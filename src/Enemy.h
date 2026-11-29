@@ -36,7 +36,15 @@ public:
 
     void Update(float dt, float difficulty);
     void Draw() const;
+
+    bool CheckPlayerHit(Rectangle playerBounds);
+    int CheckProjectileHits(
+        const std::vector<Rectangle>& projectileBounds,
+        std::vector<bool>& projectileConsumed,
+        int damage = 1
+    );
     int CheckCollisions(Player& player);
+
     int DamageEnemy(std::size_t index, int damage);
     void Reset();
 

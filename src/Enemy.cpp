@@ -174,17 +174,59 @@ void EnemyManager::Draw() const {
     }
 }
 
-int EnemyManager::CheckCollisions(Player& player) {
-    (void)player;
-    int earnedScore = 0;
+bool EnemyManager::CheckPlayerHit(Rectangle playerBounds) {
+    bool hit = false;
 
-    for (std::size_t i = 0; i < enemies_.size(); ++i) {
-        if (!enemies_[i].active) {
+    for (Enemy& enemy : enemies_) {
+        if (!enemy.active) {
             continue;
         }
-        
+
+        if (CheckCollisionRecs(enemy.GetBounds(), playerBounds)) {
+            enemy.active = false;
+            hit = true;
+            break;
+        }
+    }
+
+    if (hit) {
+        CleanupInactive();
+    }
+
+    return hit;
+}
+
+int EnemyManager::CheckProjectileHits(
+    const std::vector<Rectangle>& projectileBounds,
+    std::vector<bool>& projectileConsumed,
+    int damage
+) {
+    int earnedScore = 0;
+    const std::size_t count = std::min(projectileBounds.size(), projectileConsumed.size());
+
+    for (std::size_t p = 0; p < count; ++p) {
+        if (projectileConsumed[p]) {
+            continue;
+        }
+
+        for (std::size_t e = 0; e < enemies_.size(); ++e) {
+            if (!enemies_[e].active) {
+                continue;
+            }
+
+            if (CheckCollisionRecs(projectileBounds[p], enemies_[e].GetBounds())) {
+                projectileConsumed[p] = true;
+                earnedScore += DamageEnemy(e, damage);
+                break;
+            }
+        }
     }
 
     CleanupInactive();
     return earnedScore;
+}
+
+int EnemyManager::CheckCollisions(Player& player) {
+    (void)player;
+    return 0;
 }
