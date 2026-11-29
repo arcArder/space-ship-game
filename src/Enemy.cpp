@@ -3,6 +3,18 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+Vector2 RotateOffset(Vector2 offset, float angleDeg) {
+    const float rad = angleDeg * (3.14159265f / 180.0f);
+    const float c = std::cos(rad);
+    const float s = std::sin(rad);
+    return Vector2{
+        offset.x * c - offset.y * s,
+        offset.x * s + offset.y * c
+    };
+}
+} // namespace
+
 Rectangle Enemy::GetBounds() const {
     return Rectangle{
         pos.x - radius,
@@ -32,6 +44,15 @@ int EnemyManager::ActiveCount() const {
     return count;
 }
 
+void EnemyManager::CleanupInactive() {
+    enemies_.erase(
+        std::remove_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
+            return !e.active;
+        }),
+        enemies_.end()
+    );
+}
+
 void EnemyManager::SpawnEnemy() {
     Enemy enemy;
     enemy.kind = (GetRandomValue(0, 1) == 0) ? EnemyKind::Asteroid : EnemyKind::Ship;
@@ -44,6 +65,8 @@ void EnemyManager::SpawnEnemy() {
     enemy.pos = {spawnX, -enemy.radius};
     enemy.phase = static_cast<float>(GetRandomValue(0, 628)) * 0.01f;
     enemy.rotation = 0.0f;
+    enemy.hitFlashTimer = 0.0f;
+    enemy.hp = (enemy.kind == EnemyKind::Asteroid) ? 2 : 1;
     enemy.vel = {
         (enemy.kind == EnemyKind::Ship) ? 75.0f : 0.0f,
         (enemy.kind == EnemyKind::Asteroid) ? 130.0f : 165.0f
@@ -52,6 +75,27 @@ void EnemyManager::SpawnEnemy() {
     enemy.active = true;
 
     enemies_.push_back(enemy);
+}
+
+int EnemyManager::DamageEnemy(std::size_t index, int damage) {
+    if (index >= enemies_.size() || damage <= 0) {
+        return 0;
+    }
+
+    Enemy& enemy = enemies_[index];
+    if (!enemy.active) {
+        return 0;
+    }
+
+    enemy.hp -= damage;
+    enemy.hitFlashTimer = 0.12f;
+
+    if (enemy.hp <= 0) {
+        enemy.active = false;
+        return enemy.scoreValue;
+    }
+
+    return 0;
 }
 
 void EnemyManager::Update(float dt, float difficulty) {
@@ -72,6 +116,10 @@ void EnemyManager::Update(float dt, float difficulty) {
     for (Enemy& enemy : enemies_) {
         if (!enemy.active) {
             continue;
+        }
+
+        if (enemy.hitFlashTimer > 0.0f) {
+            enemy.hitFlashTimer = std::max(0.0f, enemy.hitFlashTimer - safeDt);
         }
 
         enemy.pos.y += enemy.vel.y * safeDiff * safeDt;
@@ -95,12 +143,7 @@ void EnemyManager::Update(float dt, float difficulty) {
         }
     }
 
-    enemies_.erase(
-        std::remove_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
-            return !e.active;
-        }),
-        enemies_.end()
-    );
+    CleanupInactive();
 }
 
 void EnemyManager::Draw() const {
@@ -109,14 +152,24 @@ void EnemyManager::Draw() const {
             continue;
         }
 
+        const bool isFlashing = enemy.hitFlashTimer > 0.0f;
+
         if (enemy.kind == EnemyKind::Asteroid) {
-            DrawPoly(enemy.pos, 7, enemy.radius, enemy.rotation, GRAY);
+            Color fill = isFlashing ? WHITE : GRAY;
+            DrawPoly(enemy.pos, 7, enemy.radius, enemy.rotation, fill);
             DrawPolyLines(enemy.pos, 7, enemy.radius, enemy.rotation, LIGHTGRAY);
         } else {
-            Vector2 nose{enemy.pos.x, enemy.pos.y + enemy.radius};
-            Vector2 leftWing{enemy.pos.x - enemy.radius, enemy.pos.y - enemy.radius};
-            Vector2 rightWing{enemy.pos.x + enemy.radius, enemy.pos.y - enemy.radius};
-            DrawTriangle(nose, leftWing, rightWing, MAROON);
+            Vector2 noseOff = RotateOffset({0.0f, enemy.radius}, enemy.rotation);
+            Vector2 leftOff = RotateOffset({-enemy.radius, -enemy.radius}, enemy.rotation);
+            Vector2 rightOff = RotateOffset({enemy.radius, -enemy.radius}, enemy.rotation);
+
+            Vector2 nose{enemy.pos.x + noseOff.x, enemy.pos.y + noseOff.y};
+            Vector2 leftWing{enemy.pos.x + leftOff.x, enemy.pos.y + leftOff.y};
+            Vector2 rightWing{enemy.pos.x + rightOff.x, enemy.pos.y + rightOff.y};
+
+            Color hull = isFlashing ? ORANGE : MAROON;
+            DrawTriangle(nose, leftWing, rightWing, hull);
+            DrawTriangleLines(nose, leftWing, rightWing, RED);
         }
     }
 }
@@ -125,12 +178,13 @@ int EnemyManager::CheckCollisions(Player& player) {
     (void)player;
     int earnedScore = 0;
 
-    for (Enemy& enemy : enemies_) {
-        if (!enemy.active) {
+    for (std::size_t i = 0; i < enemies_.size(); ++i) {
+        if (!enemies_[i].active) {
             continue;
         }
         
     }
 
+    CleanupInactive();
     return earnedScore;
 }
