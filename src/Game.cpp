@@ -26,6 +26,7 @@ void Game::StartNewGame() {
 }
 
 void Game::Update(float dt) {
+    background_.Update(dt);
     switch (state_) {
     case GameState::Menu:
         if (IsKeyPressed(KEY_ENTER)) StartNewGame();
@@ -45,6 +46,7 @@ void Game::Update(float dt) {
 }
 
 void Game::Draw() const {
+    background_.Draw();
     switch (state_) {
     case GameState::Menu:
         DrawText("SPACE SHIP GAME", 200, 220, 40, RAYWHITE);
