@@ -14,6 +14,8 @@ struct Enemy {
     Vector2 pos{0.0f, 0.0f};
     Vector2 vel{0.0f, 130.0f};
     float radius = 20.0f;
+    float rotation = 0.0f;
+    float phase = 0.0f;
     int scoreValue = 100;
     bool active = true;
     EnemyKind kind = EnemyKind::Asteroid;
@@ -33,6 +35,9 @@ public:
     void Draw() const;
     int CheckCollisions(Player& player);
     void Reset();
+
+    const std::vector<Enemy>& GetEnemies() const { return enemies_; }
+    int ActiveCount() const;
 
 private:
     void SpawnEnemy();

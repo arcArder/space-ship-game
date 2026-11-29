@@ -22,6 +22,16 @@ void EnemyManager::Reset() {
     waveElapsed_ = 0.0f;
 }
 
+int EnemyManager::ActiveCount() const {
+    int count = 0;
+    for (const Enemy& enemy : enemies_) {
+        if (enemy.active) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 void EnemyManager::SpawnEnemy() {
     Enemy enemy;
     enemy.kind = (GetRandomValue(0, 1) == 0) ? EnemyKind::Asteroid : EnemyKind::Ship;
@@ -32,8 +42,10 @@ void EnemyManager::SpawnEnemy() {
     const float spawnX = static_cast<float>(GetRandomValue(minX, std::max(minX, maxX)));
 
     enemy.pos = {spawnX, -enemy.radius};
+    enemy.phase = static_cast<float>(GetRandomValue(0, 628)) * 0.01f;
+    enemy.rotation = 0.0f;
     enemy.vel = {
-        (enemy.kind == EnemyKind::Ship) ? 65.0f : 0.0f,
+        (enemy.kind == EnemyKind::Ship) ? 75.0f : 0.0f,
         (enemy.kind == EnemyKind::Asteroid) ? 130.0f : 165.0f
     };
     enemy.scoreValue = (enemy.kind == EnemyKind::Asteroid) ? 100 : 150;
@@ -63,8 +75,13 @@ void EnemyManager::Update(float dt, float difficulty) {
         }
 
         enemy.pos.y += enemy.vel.y * safeDiff * safeDt;
-        if (enemy.kind == EnemyKind::Ship) {
-            enemy.pos.x += std::cos(waveElapsed_ * 3.0f + enemy.pos.y * 0.02f) * enemy.vel.x * safeDt;
+
+        if (enemy.kind == EnemyKind::Asteroid) {
+            enemy.rotation += 45.0f * safeDt;
+        } else {
+            const float waveVelX = std::cos(waveElapsed_ * 3.0f + enemy.phase) * enemy.vel.x;
+            enemy.pos.x += waveVelX * safeDt;
+            enemy.rotation = std::clamp(waveVelX * 0.15f, -20.0f, 20.0f);
         }
 
         enemy.pos.x = std::clamp(
@@ -93,8 +110,8 @@ void EnemyManager::Draw() const {
         }
 
         if (enemy.kind == EnemyKind::Asteroid) {
-            DrawPoly(enemy.pos, 7, enemy.radius, 0.0f, GRAY);
-            DrawPolyLines(enemy.pos, 7, enemy.radius, 0.0f, LIGHTGRAY);
+            DrawPoly(enemy.pos, 7, enemy.radius, enemy.rotation, GRAY);
+            DrawPolyLines(enemy.pos, 7, enemy.radius, enemy.rotation, LIGHTGRAY);
         } else {
             Vector2 nose{enemy.pos.x, enemy.pos.y + enemy.radius};
             Vector2 leftWing{enemy.pos.x - enemy.radius, enemy.pos.y - enemy.radius};
