@@ -27,4 +27,5 @@ public:
 private:
     Vector2 pos_;
     std::vector<Bullet> bullets_;
+    float shoot_cooldown;
 };
