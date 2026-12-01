@@ -1,5 +1,5 @@
 #include "Enemy.h"
-
+#include "Player.h"
 #include <algorithm>
 #include <cmath>
 
@@ -12,6 +12,33 @@ Vector2 RotateOffset(Vector2 offset, float angleDeg) {
         offset.x * c - offset.y * s,
         offset.x * s + offset.y * c
     };
+}
+    void DrawAsteroid(const Enemy& enemy, bool flashing) {
+    const int kPoints = 9;
+    Vector2 pts[kPoints];
+    for (int i = 0; i < kPoints; ++i) {
+        const float angle = enemy.rotation + static_cast<float>(i) * (360.0f / kPoints);
+        const float rad = angle * (3.14159265f / 180.0f);
+        // Неровный контур: радиус каждой вершины немного отличается
+        const float r = enemy.radius * (0.82f + 0.18f * std::sin(enemy.phase * static_cast<float>(i + 2) + static_cast<float>(i) * 1.7f));
+        pts[i] = { enemy.pos.x + std::cos(rad) * r, enemy.pos.y + std::sin(rad) * r };
+    }
+
+    const Color fill = flashing ? WHITE : Color{110, 100, 90, 255};
+    const Color edge = flashing ? ORANGE : Color{190, 175, 160, 255};
+
+    for (int i = 0; i < kPoints; ++i) {
+        DrawTriangle(enemy.pos, pts[(i + 1) % kPoints], pts[i], fill);
+    }
+    for (int i = 0; i < kPoints; ++i) {
+        DrawLineV(pts[i], pts[(i + 1) % kPoints], edge);
+    }
+
+    // Кратеры
+    const Vector2 c1 = RotateOffset({enemy.radius * 0.3f, -enemy.radius * 0.2f}, enemy.rotation);
+    DrawCircleV({enemy.pos.x + c1.x, enemy.pos.y + c1.y}, enemy.radius * 0.2f, Color{80, 72, 65, 255});
+    const Vector2 c2 = RotateOffset({-enemy.radius * 0.35f, enemy.radius * 0.25f}, enemy.rotation);
+    DrawCircleV({enemy.pos.x + c2.x, enemy.pos.y + c2.y}, enemy.radius * 0.14f, Color{80, 72, 65, 255});
 }
 } // namespace
 
@@ -155,9 +182,7 @@ void EnemyManager::Draw() const {
         const bool isFlashing = enemy.hitFlashTimer > 0.0f;
 
         if (enemy.kind == EnemyKind::Asteroid) {
-            Color fill = isFlashing ? WHITE : GRAY;
-            DrawPoly(enemy.pos, 7, enemy.radius, enemy.rotation, fill);
-            DrawPolyLines(enemy.pos, 7, enemy.radius, enemy.rotation, LIGHTGRAY);
+            DrawAsteroid(enemy, isFlashing);
         } else {
             Vector2 noseOff = RotateOffset({0.0f, enemy.radius}, enemy.rotation);
             Vector2 leftOff = RotateOffset({-enemy.radius, -enemy.radius}, enemy.rotation);
@@ -227,6 +252,29 @@ int EnemyManager::CheckProjectileHits(
 }
 
 int EnemyManager::CheckCollisions(Player& player) {
-    (void)player;
-    return 0;
+    std::vector<Bullet>& bullets = player.GetBullets();
+
+    std::vector<Rectangle> bounds;
+    std::vector<bool> consumed;
+    bounds.reserve(bullets.size());
+    consumed.reserve(bullets.size());
+    for (const Bullet& bullet : bullets) {
+        bounds.push_back(bullet.GetBounds());
+        consumed.push_back(!bullet.active);  // неактивные пули пропускаем
+    }
+
+    // Пули против врагов: возвращает очки за сбитых
+    const int score = CheckProjectileHits(bounds, consumed, 1);
+    for (std::size_t i = 0; i < bullets.size(); ++i) {
+        if (consumed[i]) {
+            bullets[i].active = false;
+        }
+    }
+
+    // Столкновение врага с кораблём: минус жизнь
+    if (CheckPlayerHit(player.GetBounds())) {
+        player.lives -= 1;
+    }
+
+    return score;
 }
