@@ -12,6 +12,55 @@ Vector2 RotateOffset(Vector2 offset, float angleDeg) {
         offset.x * c - offset.y * s,
         offset.x * s + offset.y * c
     };
+
+}
+    // Заливка треугольника с любым порядком вершин (raylib рисует только при обходе против часовой)
+void FillTriangle(Vector2 a, Vector2 b, Vector2 c, Color color) {
+    const float cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (cross > 0.0f) {
+        DrawTriangle(a, c, b, color);
+    } else {
+        DrawTriangle(a, b, c, color);
+    }
+}
+
+// Вражеский корабль: нос смотрит вниз, пламя двигателя сверху
+void DrawEnemyShip(const Enemy& enemy, bool flashing) {
+    const float r = enemy.radius;
+
+    // Точка корабля в долях радиуса (ось Y вниз) с учётом наклона
+    auto P = [&](float x, float y) {
+        const Vector2 o = RotateOffset({ x * r, y * r }, enemy.rotation);
+        return Vector2{ enemy.pos.x + o.x, enemy.pos.y + o.y };
+    };
+
+    const Color hull = flashing ? WHITE : Color{ 170, 30, 40, 255 };
+    const Color wing = flashing ? ORANGE : Color{ 110, 20, 30, 255 };
+    const Color edge = flashing ? ORANGE : RED;
+
+    // Пламя двигателя (мерцает)
+    const float flicker = 0.25f * std::sin(static_cast<float>(GetTime()) * 30.0f + enemy.phase);
+    FillTriangle(P(-0.22f, -0.55f), P(0.22f, -0.55f), P(0.0f, -1.0f - flicker), ORANGE);
+    FillTriangle(P(-0.1f, -0.55f), P(0.1f, -0.55f), P(0.0f, -0.8f - flicker), YELLOW);
+
+    // Крылья
+    FillTriangle(P(-0.25f, 0.25f), P(-1.0f, -0.75f), P(-0.3f, -0.6f), wing);
+    FillTriangle(P(0.25f, 0.25f), P(1.0f, -0.75f), P(0.3f, -0.6f), wing);
+
+    // Корпус и контуры
+    FillTriangle(P(0.0f, 1.0f), P(-0.38f, -0.6f), P(0.38f, -0.6f), hull);
+    DrawLineV(P(0.0f, 1.0f), P(-0.38f, -0.6f), edge);
+    DrawLineV(P(0.0f, 1.0f), P(0.38f, -0.6f), edge);
+    DrawLineV(P(-0.38f, -0.6f), P(0.38f, -0.6f), edge);
+    DrawLineV(P(-0.25f, 0.25f), P(-1.0f, -0.75f), edge);
+    DrawLineV(P(0.25f, 0.25f), P(1.0f, -0.75f), edge);
+
+    // Пушки на концах крыльев
+    DrawCircleV(P(-0.95f, -0.7f), r * 0.1f, ORANGE);
+    DrawCircleV(P(0.95f, -0.7f), r * 0.1f, ORANGE);
+
+    // Кабина
+    DrawCircleV(P(0.0f, 0.15f), r * 0.2f, flashing ? WHITE : SKYBLUE);
 }
     void DrawAsteroid(const Enemy& enemy, bool flashing) {
     const int kPoints = 9;
@@ -184,20 +233,11 @@ void EnemyManager::Draw() const {
         if (enemy.kind == EnemyKind::Asteroid) {
             DrawAsteroid(enemy, isFlashing);
         } else {
-            Vector2 noseOff = RotateOffset({0.0f, enemy.radius}, enemy.rotation);
-            Vector2 leftOff = RotateOffset({-enemy.radius, -enemy.radius}, enemy.rotation);
-            Vector2 rightOff = RotateOffset({enemy.radius, -enemy.radius}, enemy.rotation);
-
-            Vector2 nose{enemy.pos.x + noseOff.x, enemy.pos.y + noseOff.y};
-            Vector2 leftWing{enemy.pos.x + leftOff.x, enemy.pos.y + leftOff.y};
-            Vector2 rightWing{enemy.pos.x + rightOff.x, enemy.pos.y + rightOff.y};
-
-            Color hull = isFlashing ? ORANGE : MAROON;
-            DrawTriangle(nose, leftWing, rightWing, hull);
-            DrawTriangleLines(nose, leftWing, rightWing, RED);
+            DrawEnemyShip(enemy, isFlashing);
+        }
         }
     }
-}
+
 
 bool EnemyManager::CheckPlayerHit(Rectangle playerBounds) {
     bool hit = false;
