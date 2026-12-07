@@ -1,6 +1,6 @@
 
 #include "Player.h"
-
+#include "raymath.h"
 #include <algorithm>
 
 namespace {
@@ -84,11 +84,11 @@ void Player::Update(float dt) {
         bullet.vel = { 0.0f, -kBulletSpeed };
         bullet.active = true;
 
-        bullets.push_back(bullet);
+        bullets_.push_back(bullet);
         shoot_cooldown = kShootDelay;
     }
 
-    for (Bullet& bullet : bullets) {
+    for (Bullet& bullet : bullets_) {
         if (!bullet.active) {
             continue;
         }
@@ -101,37 +101,43 @@ void Player::Update(float dt) {
         }
     }
 
-    bullets.erase(
+    bullets_.erase(
         std::remove_if(
-            bullets.begin(),
-            bullets.end(),
+            bullets_.begin(),
+            bullets_.end(),
             [](const Bullet& bullet) {
                 return !bullet.active;
             }
         ),
-        bullets.end()
+        bullets_.end()
     );
 }
 
 void Player::Draw() const {
-    Vector2 top = {
-        pos_.x,
-        pos_.y - kPlayerHeight / 2.0f
-    };
+    const float x = pos_.x;
+    const float y = pos_.y;
 
-    Vector2 left = {
-        pos_.x - kPlayerWidth / 2.0f,
-        pos_.y + kPlayerHeight / 2.0f
-    };
+    // Пламя двигателя (мерцает)
+    const float flame = 7.0f + 4.0f * sinf(static_cast<float>(GetTime()) * 30.0f);
+    DrawEllipse(static_cast<int>(x), static_cast<int>(y + 15.0f + flame / 2.0f), 4.0f, flame / 2.0f + 2.0f, ORANGE);
+    DrawEllipse(static_cast<int>(x), static_cast<int>(y + 15.0f + flame / 3.0f), 2.0f, flame / 3.0f + 1.0f, YELLOW);
 
-    Vector2 right = {
-        pos_.x + kPlayerWidth / 2.0f,
-        pos_.y + kPlayerHeight / 2.0f
-    };
+    // Крылья
+    DrawTriangle({ x - 6.0f, y }, { x - 20.0f, y + 15.0f }, { x - 6.0f, y + 15.0f }, SKYBLUE);
+    DrawTriangle({ x + 6.0f, y }, { x + 6.0f, y + 15.0f }, { x + 20.0f, y + 15.0f }, SKYBLUE);
+    DrawTriangleLines({ x - 6.0f, y }, { x - 20.0f, y + 15.0f }, { x - 6.0f, y + 15.0f }, DARKBLUE);
+    DrawTriangleLines({ x + 6.0f, y }, { x + 6.0f, y + 15.0f }, { x + 20.0f, y + 15.0f }, DARKBLUE);
 
-    DrawTriangle(top, left, right, SKYBLUE);
+    // Корпус и кабина
+    DrawTriangle({ x, y - 15.0f }, { x - 8.0f, y + 13.0f }, { x + 8.0f, y + 13.0f }, RAYWHITE);
+    DrawTriangleLines({ x, y - 15.0f }, { x - 8.0f, y + 13.0f }, { x + 8.0f, y + 13.0f }, LIGHTGRAY);
+    DrawCircle(static_cast<int>(x), static_cast<int>(y - 2.0f), 3.5f, BLUE);
 
-    for (const Bullet& bullet : bullets) {
+    // Пули
+    for (const Bullet& bullet : bullets_) {
+        if (!bullet.active) {
+            continue;
+        }
         DrawRectangle(
             static_cast<int>(bullet.pos.x - kBulletWidth / 2.0f),
             static_cast<int>(bullet.pos.y - kBulletHeight / 2.0f),
@@ -141,7 +147,6 @@ void Player::Draw() const {
         );
     }
 }
-
 Rectangle Player::GetBounds() const {
     return {
         pos_.x - kPlayerWidth / 2.0f,
@@ -152,7 +157,7 @@ Rectangle Player::GetBounds() const {
 }
 
 std::vector<Bullet>& Player::GetBullets() {
-    return bullets;
+    return bullets_;
 }
 
 void Player::Reset() {
@@ -164,7 +169,7 @@ void Player::Reset() {
     lives = 3;
     energy = 100.0f;
     shoot_cooldown = 0.0f;
-    bullets.clear();
+    bullets_.clear();
 }
 
 Rectangle Bullet::GetBounds() const {
