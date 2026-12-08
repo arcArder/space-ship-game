@@ -28,13 +28,21 @@
 
 ## Сборка
 
-Нужны CMake и компилятор C++. Библиотека raylib скачивается автоматически.
+Нужны CMake и компилятор C++ (подойдёт MinGW из CLion).
+Библиотека raylib скачивается автоматически при первой сборке.
 
     cmake -B build
     cmake --build build --config Release
 
-Запуск: файл `game` (на Windows `game.exe`) в папке `build` или `build/Release`.
-Можно также открыть папку проекта в CLion и нажать Run.
+## Запуск
+
+**Через exe.** Открыть папку `build` (или `build/Release` после Release-сборки)
+и запустить `game.exe` двойным кликом (на Linux/macOS — файл `game`).
+Если Windows сообщает об отсутствующих DLL (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`,
+`libwinpthread-1.dll`), скопировать их из папки `bin` компилятора MinGW рядом с exe.
+
+**Через CLion.** Открыть папку проекта в CLion, дождаться настройки CMake
+и нажать Run (зелёный треугольник, Shift+F10) — откроется окно игры.
 
 ## Структура проекта
 
